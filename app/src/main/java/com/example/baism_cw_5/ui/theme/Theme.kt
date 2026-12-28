@@ -1,6 +1,5 @@
-package com.example.baism_cw_4.ui.theme
+package com.example.baism_cw_5.ui.theme
 
-import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme

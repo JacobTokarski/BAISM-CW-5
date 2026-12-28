@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.baism_cw_4"
+    namespace = "com.example.baism_cw_5"
     compileSdk {
         version = release(37)
     }

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BAISM-CW-4"
+rootProject.name = "BAISM-CW-5"
 include(":app")
  
