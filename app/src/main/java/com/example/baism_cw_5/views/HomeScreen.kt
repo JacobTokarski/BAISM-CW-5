@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,25 +29,68 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.baism_cw_5.Colors
+import com.example.baism_cw_5.crypto.HybridCryptoManager
+import com.example.baism_cw_5.network.ApiClient
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen() {
     var statusText by remember { mutableStateOf("Status: Oczekiwanie na akcję użytkownika") }
     var ciphertextText by remember { mutableStateOf("") }
     var plaintextText by remember { mutableStateOf("") }
+    val coroutineScope = rememberCoroutineScope()
 
     HomeScreenContent(
         statusText = statusText,
         ciphertextText = ciphertextText,
         plaintextText = plaintextText,
         onRegisterClick = {
-            statusText = "" // na razie zostawiamy empty
+            coroutineScope.launch {
+                try {
+                    statusText = "Status: Generowanie i wysyłanie klucza RSA..."
+                    val publicKeyBase64 = HybridCryptoManager.getOrCreatePublicKeyBase64()
+                    val serverStatus = ApiClient.registerPublicKey(publicKeyBase64)
+                    ciphertextText = ""
+                    plaintextText = ""
+                    statusText = "Status: Klucz publiczny RSA wysłany, status: $serverStatus"
+                } catch (e: Exception) {
+                    statusText = "Błąd (Krok 1): ${e.message}"
+                }
+            }
         },
         onGetSecretClick = {
-            statusText = "" // na razie zostawiamy empty
+            coroutineScope.launch {
+                try {
+                    statusText = "Status: Pobieranie i deszyfrowanie sekretu AES..."
+                    val encryptedSecret = ApiClient.getEncryptedSecret()
+                    val secretKey = HybridCryptoManager.decryptAndStoreAesKey(encryptedSecret)
+                    val keyBits = secretKey.encoded.size * 8
+                    statusText = "Status: Uzgodniono klucz AES (długość: $keyBits bitów / ${secretKey.encoded.size} B)"
+                } catch (e: Exception) {
+                    statusText = "Błąd (Krok 2): ${e.message}"
+                }
+            }
         },
         onGetMessageClick = {
-            statusText = "" // na razie zostawiamy empty
+            if (!HybridCryptoManager.hasAesKey()) {
+                statusText = "Status: Brak klucza AES — najpierw krok 2"
+                return@HomeScreenContent
+            }
+
+            coroutineScope.launch {
+                try {
+                    statusText = "Status: Odbieranie i deszyfrowanie wiadomości AES-GCM..."
+                    val encryptedMessageBase64 = ApiClient.getEncryptedMessage()
+                    ciphertextText = encryptedMessageBase64
+
+                    val result = HybridCryptoManager.decryptMessage(encryptedMessageBase64)
+                    plaintextText = result.plaintext
+                    statusText = "Status: Odszyfrowano pomyślnie (IV: ${result.ivBytesCount} B, szyfrogram+tag: ${result.cipherAndTagBytesCount} B)"
+                } catch (e: Exception) {
+                    statusText = "Błąd (Krok 3): ${e.message}"
+                }
+            }
         }
     )
 }
